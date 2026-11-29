@@ -215,7 +215,11 @@ export async function archiveProcessesToHistorial(processIds: string[]): Promise
 
   const { data, error } = await supabase
     .from("processes")
-    .update({ dashboard_archived_at: now, updated_at: now })
+    .update({
+      dashboard_archived_at: now,
+      estado_revision: "descartada",
+      updated_at: now,
+    })
     .eq("organization_id", DEFAULT_ORG_ID)
     .in("id", processIds)
     .is("dashboard_archived_at", null)
@@ -232,7 +236,7 @@ export async function restoreProcessesToDashboard(processIds: string[]): Promise
 
   const { data, error } = await supabase
     .from("processes")
-    .update({ dashboard_archived_at: null, updated_at: now })
+    .update({ dashboard_archived_at: null, estado_revision: "no_revisada", updated_at: now })
     .eq("organization_id", DEFAULT_ORG_ID)
     .in("id", processIds)
     .not("dashboard_archived_at", "is", null)
