@@ -351,6 +351,8 @@ async function upsertProcess(
     notifyFilters?: Awaited<ReturnType<typeof loadOrgContentFilters>>;
     markDashboardSync?: boolean;
     forceRefresh?: boolean;
+    /** Solo importar por código o Restaurar desde historial. La sync no reabre descartadas. */
+    unarchive?: boolean;
   }
 ): Promise<"created" | "updated"> {
   const notifyFilters = options?.notifyFilters;
@@ -366,13 +368,7 @@ async function upsertProcess(
     .eq("codigo_externo", normalized.codigo_externo)
     .maybeSingle();
 
-  const reopenArchived =
-    Boolean(existing?.dashboard_archived_at) &&
-    Boolean(options?.markDashboardSync) &&
-    !isPastCierre(normalized.fecha_cierre, normalized.hora_cierre) &&
-    !isTerminalMpEstado(normalized.estado ?? "");
-
-  if (existing?.dashboard_archived_at && !options?.forceRefresh && !reopenArchived) {
+  if (existing?.dashboard_archived_at && !options?.unarchive && !options?.forceRefresh) {
     return "updated";
   }
 
@@ -421,8 +417,10 @@ async function upsertProcess(
       : (existing?.synced_via_dashboard ?? false),
   };
 
-  if (options?.forceRefresh || reopenArchived) {
+  if (options?.unarchive) {
     row.dashboard_archived_at = null;
+  } else if (existing?.dashboard_archived_at) {
+    row.dashboard_archived_at = existing.dashboard_archived_at;
   }
 
   const { data, error } = await supabase
@@ -854,13 +852,7 @@ async function filterCandidatesNeedingSync(
     if (!row) return true;
 
     if (row.dashboard_archived_at) {
-      if (
-        isPastCierre(row.fecha_cierre, null) ||
-        isTerminalMpEstado(row.estado ?? "")
-      ) {
-        return false;
-      }
-      return true;
+      return false;
     }
 
     return processNeedsApiRefresh({
@@ -1869,6 +1861,7 @@ export async function importProcessByCodigo(
     notifyFilters: await loadOrgContentFilters(),
     markDashboardSync: true,
     forceRefresh: options?.force ?? true,
+    unarchive: true,
   });
   return "updated";
 }
